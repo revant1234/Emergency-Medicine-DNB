@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>DNB EM Question Bank</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            gray: {
+              900: '#0f172a',
+              800: '#1e293b',
+              700: '#334155',
+              400: '#94a3b8',
+              300: '#cbd5e1',
+              100: '#f1f5f9',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons (Native Browser Version) -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body { background-color: #0f172a; color: #f1f5f9; overscroll-behavior-y: none; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+    
+    /* Utility classes for toggling state */
+    .is-done .icon-pending { display: none; }
+    .is-done .icon-done { display: block; }
+    .not-done .icon-pending { display: block; }
+    .not-done .icon-done { display: none; }
+    .is-done .q-text { text-decoration: line-through; color: #64748b; }
+    .is-done { opacity: 0.7; background-color: rgba(15, 23, 42, 0.5); }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-500 selection:text-white">
+
+  <div id="name-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm px-4 hidden">
+    <div class="bg-gray-800 p-8 rounded-2xl shadow-2xl max-w-md w-full border border-gray-700 transform transition-all">
+      <div class="flex justify-center mb-4">
+        <div class="bg-emerald-500/20 p-4 rounded-full">
+          <i data-lucide="user" class="w-10 h-10 text-emerald-400"></i>
+        </div>
+      </div>
+      <h2 class="text-2xl font-bold text-center text-white mb-2">Welcome to EM Tracker</h2>
+      <p class="text-gray-400 text-center mb-6">Enter your name to join the global DNB Emergency Medicine leaderboard.</p>
+      <form id="name-form" class="space-y-4">
+        <input 
+          id="username-input"
+          type="text" 
+          placeholder="e.g. Dr. Smith..." 
+          class="w-full px-4 py-3 rounded-lg bg-gray-900 border border-gray-700 text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+          required
+        />
+        <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-4 rounded-lg transition-colors">
+          Start Studying
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-wrapper" class="flex h-screen overflow-hidden bg-gray-900 text-gray-100 font-sans hidden">
+    
+    <!-- Sidebar (Desktop) -->
+    <aside class="hidden md:flex flex-col w-64 bg-gray-800 border-r border-gray-700 shadow-xl">
+      <div class="p-6 border-b border-gray-700">
+        <h1 class="text-xl font-bold text-emerald-400 flex items-center gap-2">
+          <i data-lucide="book-open" class="w-6 h-6"></i> EM Tracker
+        </h1>
+      </div>
+      <nav class="flex-1 p-4 space-y-2">
+        <button onclick="switchTab('study')" id="nav-study" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors bg-emerald-500/10 text-emerald-400 font-semibold">
+          <i data-lucide="book-open" class="w-5 h-5"></i> Question Bank
+        </button>
+        <button onclick="switchTab('progress')" id="nav-progress" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-gray-400 hover:bg-gray-700 hover:text-gray-200">
+          <i data-lucide="pie-chart" class="w-5 h-5"></i> Analytics
+        </button>
+        <button onclick="switchTab('leaderboard')" id="nav-leaderboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-gray-400 hover:bg-gray-700 hover:text-gray-200">
+          <i data-lucide="trophy" class="w-5 h-5"></i> Leaderboard
+        </button>
+      </nav>
+      <div class="p-4 border-t border-gray-700 bg-gray-900/50">
+        <div class="flex items-center gap-3">
+          <div id="user-avatar" class="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center font-bold text-emerald-400 uppercase border border-gray-600">
+            ?
+          </div>
+          <div>
+            <div id="user-name-display" class="text-sm font-bold text-gray-200">Guest</div>
+            <div class="text-xs text-gray-500 font-medium"><span id="sidebar-completed">0</span> / <span id="sidebar-total">0</span> Qs Done</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-full overflow-hidden bg-gray-900 pb-16 md:pb-0">
+      <!-- Mobile Header -->
+      <header class="md:hidden flex items-center justify-between p-4 bg-gray-800 border-b border-gray-700 z-10 shadow-md">
+        <h1 class="text-lg font-bold text-emerald-400 flex items-center gap-2">
+          <i data-lucide="book-open" class="w-5 h-5"></i> DNB Prep
+        </h1>
+        <div class="text-xs font-bold text-emerald-500 bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20">
+           <span id="mobile-percent">0</span>% Complete
+        </div>
+      </header>
+
+      <div class="flex-1 overflow-y-auto p-4 md:p-8" id="main-scroll-area">
+        
+        <div id="tab-study" class="tab-content max-w-4xl mx-auto space-y-6">
+          <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+            <div>
+              <h2 class="text-3xl font-black text-white mb-2 tracking-tight">Question Bank</h2>
+              <p class="text-gray-400 text-sm md:text-base">Master these authentic Natboard past questions (2016 - 2026).</p>
+            </div>
+            <button id="must-do-btn" class="flex items-center gap-2 px-5 py-2.5 rounded-xl border transition-all text-sm font-bold shadow-sm bg-gray-800 border-gray-700 text-gray-400 hover:text-white hover:bg-gray-700">
+              <i data-lucide="star" class="w-4 h-4" id="must-do-icon"></i> 
+              <span id="must-do-text">Filter High Yield</span>
+            </button>
+          </div>
+          <div id="questions-container"></div>
+        </div>
+
+        <div id="tab-progress" class="tab-content max-w-2xl mx-auto flex-col items-center justify-center pt-4 md:pt-10 hidden flex">
+          <h2 class="text-3xl font-black text-white mb-12 tracking-tight text-center w-full">Your Analytics</h2>
+          <div class="relative w-64 h-64 mb-12 drop-shadow-2xl mx-auto">
+            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="45" fill="none" stroke="#1e293b" stroke-width="10" />
+              <circle id="progress-ring" cx="50" cy="50" r="45" fill="none" stroke="#10b981" stroke-width="10" stroke-dasharray="283" stroke-dashoffset="283" class="transition-all duration-1000 ease-out" stroke-linecap="round" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span class="text-5xl font-black text-white"><span id="progress-percent-display">0</span>%</span>
+              <span class="text-sm text-gray-400 font-bold tracking-wider mt-2">COMPLETED</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 w-full px-4">
+            <div class="bg-emerald-900/20 p-6 rounded-2xl border border-emerald-800/30 text-center">
+              <div id="stats-done" class="text-4xl font-black text-emerald-400 mb-2">0</div>
+              <div class="text-xs text-emerald-500/70 uppercase tracking-widest font-bold">Answers Prepped</div>
+            </div>
+            <div class="bg-amber-900/20 p-6 rounded-2xl border border-amber-800/30 text-center">
+              <div id="stats-left" class="text-4xl font-black text-amber-400 mb-2">0</div>
+              <div class="text-xs text-amber-500/70 uppercase tracking-widest font-bold">Questions Left</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-leaderboard" class="tab-content max-w-2xl mx-auto pt-4 md:pt-10 hidden">
+          <div class="text-center mb-10">
+            <div class="inline-flex items-center justify-center p-5 bg-amber-500/10 border border-amber-500/20 rounded-full mb-6 shadow-[0_0_30px_rgba(245,158,11,0.2)]">
+              <i data-lucide="trophy" class="w-12 h-12 text-amber-400"></i>
+            </div>
+            <h2 class="text-3xl font-black text-white tracking-tight">Global Ranks</h2>
+            <p class="text-gray-400 mt-3 text-sm md:text-base">Compare your hustle with other DNB Residents.</p>
+          </div>
+          <div class="bg-gray-800 rounded-2xl border border-gray-700 overflow-hidden shadow-2xl">
+            <div id="leaderboard-container">
+              <div class="p-10 text-center text-gray-400 flex flex-col items-center">
+                <div class="w-10 h-10 border-4 border-gray-600 border-t-emerald-500 rounded-full animate-spin mb-4"></div>
+                <p class="font-medium text-lg text-white mb-2">Connecting to Server...</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-gray-800/95 backdrop-blur-lg border-t border-gray-700 flex justify-around p-2 z-50 pb-safe shadow-[0_-10px_40px_rgba(0,0,0,0.3)]">
+      <button onclick="switchTab('study')" id="mob-nav-study" class="mob-nav-btn flex flex-col items-center justify-center w-full p-2 rounded-xl transition-all text-emerald-400 bg-emerald-400/10">
+        <i data-lucide="book-open" class="w-6 h-6 mb-1"></i>
+        <span class="text-[10px] font-bold tracking-wider uppercase">Bank</span>
+      </button>
+      <button onclick="switchTab('progress')" id="mob-nav-progress" class="mob-nav-btn flex flex-col items-center justify-center w-full p-2 rounded-xl transition-all text-gray-500 hover:text-gray-300">
+        <i data-lucide="pie-chart" class="w-6 h-6 mb-1"></i>
+        <span class="text-[10px] font-bold tracking-wider uppercase">Progress</span>
+      </button>
+      <button onclick="switchTab('leaderboard')" id="mob-nav-leaderboard" class="mob-nav-btn flex flex-col items-center justify-center w-full p-2 rounded-xl transition-all text-gray-500 hover:text-gray-300">
+        <i data-lucide="trophy" class="w-6 h-6 mb-1"></i>
+        <span class="text-[10px] font-bold tracking-wider uppercase">Ranks</span>
+      </button>
+    </nav>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* --- DATA SOURCE --- */
+    const QUESTION_DATA = [
+      {
+        section: "1. Resuscitation & Airway",
+        topics: [
+          {
+            id: "t1", title: "Airway Anatomy & Intubation", rating: 5,
+            questions: [
+              { id: "q1", text: "a) Describe the anatomy of the larynx as relevant for endotracheal intubation. (5 marks)" },
+              { id: "q2", text: "b) Outline indications, contraindications, and steps of Rapid Sequence Intubation. (5 marks)" },
+              { id: "q3", text: "a) Discuss the algorithmic approach to a 'Cannot Intubate, Cannot Oxygenate' (CICO) scenario. (5 marks)" },
+              { id: "q4", text: "b) Describe the differences in laryngeal anatomy between adults and pediatric patients. (5 marks)" }
+            ]
+          },
+          {
+            id: "t2", title: "Post-Cardiac Arrest Care", rating: 5,
+            questions: [
+              { id: "q5", text: "a) Enumerate the reversible causes of cardiac arrest (Hs and Ts) and their specific ED management. (5 marks)" },
+              { id: "q6", text: "b) Discuss the 2023 guidelines on post-ROSC targeted temperature management. (5 marks)" },
+              { id: "q7", text: "a) Describe the ABCDE approach in post-cardiac arrest syndrome. (5 marks)" },
+              { id: "q8", text: "b) Discuss the role and indications for ECMO (E-CPR) in the ED. (5 marks)" }
+            ]
+          }
+        ]
+      },
+      {
+        section: "2. Cardiovascular Emergencies",
+        topics: [
+          {
+            id: "t3", title: "Hypertensive Emergencies", rating: 5,
+            questions: [
+              { id: "q9", text: "a) Define hypertensive emergency. List target BP reductions for various organ specific scenarios. (5 marks)" },
+              { id: "q10", text: "b) Detail the pharmacology, mechanism, and dosage of IV Labetalol and Esmolol. (5 marks)" },
+              { id: "q11", text: "a) Describe the ED diagnosis and strict blood pressure management in acute aortic dissection. (5 marks)" }
+            ]
+          },
+          {
+            id: "t4", title: "Acute Coronary Syndromes (ACS)", rating: 5,
+            questions: [
+              { id: "q12", text: "a) A 55-year-old male presents with acute chest pain. Discuss risk stratification using the HEART score. (5 marks)" },
+              { id: "q13", text: "b) Discuss the indications, absolute, and contraindications for thrombolysis in STEMI. (5 marks)" },
+              { id: "q14", text: "a) Describe the management of cardiogenic shock in the ED. (5 marks)" }
+            ]
+          },
+          {
+            id: "t5", title: "Arrhythmias", rating: 4,
+            questions: [
+              { id: "q16", text: "a) Discuss the ED management of Atrial Fibrillation with rapid ventricular rate. (5 marks)" },
+              { id: "q18", text: "a) Describe the clinical criteria and pharmacological management of symptomatic Bradycardia. (5 marks)" }
+            ]
+          }
+        ]
+      },
+      {
+        section: "3. Pulmonary Emergencies",
+        topics: [
+          {
+            id: "t6", title: "Asthma and Anaphylaxis", rating: 5,
+            questions: [
+              { id: "q19", text: "a) Write all the clinical criteria to diagnose anaphylaxis. (5 marks)" },
+              { id: "q20", text: "b) Outline the step-by-step treatment algorithm for acute anaphylactic shock. (5 marks)" },
+              { id: "q21", text: "a) Discuss the criteria for assessing the severity of an acute asthma exacerbation. (5 marks)" },
+              { id: "q22", text: "b) Discuss the role of Magnesium Sulfate, Ketamine, and BiPAP in acute severe asthma. (5 marks)" }
+            ]
+          },
+          {
+            id: "t7", title: "COPD and Pulmonary Embolism", rating: 4,
+            questions: [
+              { id: "q23", text: "a) Outline the ED management of severe acute exacerbation of COPD. (5 marks)" },
+              { id: "q25", text: "a) Discuss the utility of PERC rule and Wells Score in suspected Pulmonary Embolism. (5 marks)" },
+              { id: "q26", text: "b) Discuss the criteria and management of Massive vs. Submassive Pulmonary Embolism. (5 marks)" }
+            ]
+          }
+        ]
+      },
+      {
+        section: "4. Toxicology & Pharmacology",
+        topics: [
+          {
+            id: "t8", title: "Common Poisonings", rating: 5,
+            questions: [
+              { id: "q27", text: "a) Explain the pathophysiology of Paracetamol toxicity. (5 marks)" },
+              { id: "q28", text: "b) Discuss the Rumack-Matthew nomogram and IV NAC administration protocol. (5 marks)" },
+              { id: "q29", text: "a) Describe the clinical features of severe Organophosphate poisoning. (5 marks)" },
+              { id: "q30", text: "b) Discuss the role and titration of Atropine vs Pralidoxime in OP poisoning management. (5 marks)" }
+            ]
+          },
+          {
+            id: "t9", title: "Toxidromes & Specific Antidotes", rating: 4,
+            questions: [
+              { id: "q31", text: "a) Describe the clinical presentation of Local Anesthetic Systemic Toxicity (LAST). (5 marks)" },
+              { id: "q32", text: "b) Outline the dosage and role of 20% Intralipid emulsion therapy in LAST. (5 marks)" },
+              { id: "q33", text: "a) Describe the ECG changes in Tricyclic Antidepressant (TCA) overdose. (5 marks)" },
+              { id: "q34", text: "b) Discuss the rationale and dosing of Sodium Bicarbonate therapy in TCA poisoning. (5 marks)" }
+            ]
+          }
+        ]
+      },
+      {
+        section: "5. Trauma, Orthopedics & Neuro",
+        topics: [
+          {
+            id: "t10", title: "Polytrauma", rating: 5,
+            questions: [
+              { id: "q35", text: "a) Discuss the pathophysiology of the 'Lethal Triad' in severe trauma. (5 marks)" },
+              { id: "q36", text: "b) Discuss the principles of Damage Control Resuscitation and Massive Transfusion Protocol (MTP). (5 marks)" }
+            ]
+          },
+          {
+            id: "t11", title: "Traumatic Brain Injury & Stroke", rating: 5,
+            questions: [
+              { id: "q37", text: "a) Explain the application of the Canadian CT Head Rule. (5 marks)" },
+              { id: "q38", text: "b) Discuss the findings of the CRASH-3 trial and TXA use in TBI. (5 marks)" },
+              { id: "q39", text: "a) List the inclusion and exclusion criteria for IV Alteplase in acute ischemic stroke. (5 marks)" },
+              { id: "q40", text: "b) Discuss the blood pressure management guidelines before and after stroke thrombolysis. (5 marks)" }
+            ]
+          }
+        ]
+      },
+      {
+        section: "6. Pediatrics & OBGYN",
+        topics: [
+          {
+            id: "t12", title: "Core Pediatric Emergencies", rating: 5,
+            questions: [
+              { id: "q41", text: "a) Differentiate between Croup and Epiglottitis clinically. (5 marks)" },
+              { id: "q42", text: "b) Discuss the ED management of severe Croup. (5 marks)" },
+              { id: "q43", text: "a) Define Brief Resolved Unexplained Event (BRUE) and its risk stratification. (5 marks)" },
+              { id: "q44", text: "b) Discuss the step-wise approach to a pediatric patient presenting with febrile seizures. (5 marks)" }
+            ]
+          },
+          {
+            id: "t13", title: "OBGYN Emergencies", rating: 4,
+            questions: [
+              { id: "q45", text: "a) Describe the clinical criteria for severe Preeclampsia. (5 marks)" },
+              { id: "q46", text: "b) Discuss the Magnesium Sulfate regimen and BP control targets in Eclampsia. (5 marks)" }
+            ]
+          }
+        ]
+      },
+      {
+        section: "7. Administration, Ethics & Research",
+        topics: [
+          {
+            id: "t14", title: "Statistics and Clinical Trials", rating: 5,
+            questions: [
+              { id: "q47", text: "a) Define and calculate Sensitivity, Specificity, PPV, and NPV with an example. (5 marks)" },
+              { id: "q48", text: "b) Explain the differences between an Observational Study and a Randomized Controlled Trial. (5 marks)" },
+              { id: "q49", text: "a) What is a ROC curve? Discuss its utility in diagnostic testing. (5 marks)" }
+            ]
+          },
+          {
+            id: "t15", title: "Quality Improvement & Law", rating: 4,
+            questions: [
+              { id: "q50", text: "a) Describe a quality improvement (PDSA cycle) to decrease the door-to-needle time in your ED. (5 marks)" },
+              { id: "q51", text: "b) Discuss the process of Clinical Audit in the Emergency Department. (5 marks)" },
+              { id: "q52", text: "a) Discuss the medico-legal duties of an Emergency Physician treating a brought dead patient. (5 marks)" }
+            ]
+          }
+        ]
+      }
+    ];
+
+    /* --- APP STATE --- */
+    const TOTAL_QUESTIONS = QUESTION_DATA.reduce((acc, section) => acc + section.topics.reduce((tAcc, topic) => tAcc + topic.questions.length, 0), 0);
+    let completedQuestions = new Set(JSON.parse(localStorage.getItem('emTrackerProgress') || '[]'));
+    let userName = localStorage.getItem('emTrackerName') || '';
+    let showMustDo = false;
+    let authUser = null;
+    let dbRef = null;
+    let fbAppId = 'dnb-em-app';
+
+    /* --- DOM ELEMENTS --- */
+    const els = {
+      modal: document.getElementById('name-modal'),
+      form: document.getElementById('name-form'),
+      input: document.getElementById('username-input'),
+      app: document.getElementById('app-wrapper'),
+      qContainer: document.getElementById('questions-container'),
+      mustDoBtn: document.getElementById('must-do-btn'),
+      mustDoIcon: document.getElementById('must-do-icon'),
+      mustDoText: document.getElementById('must-do-text'),
+      
+      // Progress UI
+      progRing: document.getElementById('progress-ring'),
+      progDisplay: document.getElementById('progress-percent-display'),
+      mobPercent: document.getElementById('mobile-percent'),
+      statsDone: document.getElementById('stats-done'),
+      statsLeft: document.getElementById('stats-left'),
+      sbCompleted: document.getElementById('sidebar-completed'),
+      sbTotal: document.getElementById('sidebar-total'),
+      
+      // User Info
+      userAvatar: document.getElementById('user-avatar'),
+      userNameDisplay: document.getElementById('user-name-display'),
+      
+      // Leaderboard
+      lbContainer: document.getElementById('leaderboard-container')
+    };
+
+    function init() {
+      lucide.createIcons();
+      els.sbTotal.textContent = TOTAL_QUESTIONS;
+
+      if (userName) {
+        showApp();
+      } else {
+        els.modal.classList.remove('hidden');
+      }
+
+      els.form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = els.input.value.trim();
+        if (name) {
+          userName = name;
+          localStorage.setItem('emTrackerName', name);
+          els.modal.classList.add('hidden');
+          showApp();
+          updateFirebaseScore();
+        }
+      });
+
+      els.mustDoBtn.addEventListener('click', () => {
+        showMustDo = !showMustDo;
+        if(showMustDo) {
+          els.mustDoBtn.classList.replace('bg-gray-800', 'bg-amber-500/20');
+          els.mustDoBtn.classList.replace('border-gray-700', 'border-amber-500/50');
+          els.mustDoBtn.classList.replace('text-gray-400', 'text-amber-400');
+          els.mustDoIcon.classList.add('fill-amber-400', 'text-amber-400');
+          els.mustDoText.textContent = 'Showing High Yield';
+        } else {
+          els.mustDoBtn.classList.replace('bg-amber-500/20', 'bg-gray-800');
+          els.mustDoBtn.classList.replace('border-amber-500/50', 'border-gray-700');
+          els.mustDoBtn.classList.replace('text-amber-400', 'text-gray-400');
+          els.mustDoIcon.classList.remove('fill-amber-400', 'text-amber-400');
+          els.mustDoText.textContent = 'Filter High Yield';
+        }
+        renderQuestions();
+      });
+
+      // Event Delegation for clicking questions
+      els.qContainer.addEventListener('click', (e) => {
+        const row = e.target.closest('.question-row');
+        if (!row) return;
+        
+        const qId = row.dataset.qid;
+        if (completedQuestions.has(qId)) {
+          completedQuestions.delete(qId);
+          row.classList.remove('is-done');
+          row.classList.add('not-done');
+        } else {
+          completedQuestions.add(qId);
+          row.classList.remove('not-done');
+          row.classList.add('is-done');
+        }
+        
+        localStorage.setItem('emTrackerProgress', JSON.stringify([...completedQuestions]));
+        updateAnalyticsUI();
+        updateFirebaseScore();
+      });
+
+      setupFirebase();
+    }
+
+    function showApp() {
+      els.app.classList.remove('hidden');
+      els.userAvatar.textContent = userName.substring(0, 2);
+      els.userNameDisplay.textContent = userName;
+      renderQuestions();
+      updateAnalyticsUI();
+    }
+
+    window.switchTab = function(tabName) {
+      // Hide all tabs
+      document.querySelectorAll('.tab-content').forEach(el => {
+        el.classList.add('hidden');
+        if(el.id === 'tab-progress') el.classList.remove('flex'); // special case for progress
+      });
+      
+      // Reset desktop nav
+      document.querySelectorAll('.nav-btn').forEach(el => {
+        el.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors text-gray-400 hover:bg-gray-700 hover:text-gray-200';
+      });
+      
+      // Reset mobile nav
+      document.querySelectorAll('.mob-nav-btn').forEach(el => {
+        el.className = 'mob-nav-btn flex flex-col items-center justify-center w-full p-2 rounded-xl transition-all text-gray-500 hover:text-gray-300';
+      });
+
+      // Show active tab
+      const activeTabEl = document.getElementById(`tab-${tabName}`);
+      activeTabEl.classList.remove('hidden');
+      if(tabName === 'progress') activeTabEl.classList.add('flex');
+
+      // Style active desktop nav
+      const activeNav = document.getElementById(`nav-${tabName}`);
+      activeNav.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors bg-emerald-500/10 text-emerald-400 font-semibold';
+      
+      // Style active mobile nav
+      const activeMobNav = document.getElementById(`mob-nav-${tabName}`);
+      activeMobNav.className = 'mob-nav-btn flex flex-col items-center justify-center w-full p-2 rounded-xl transition-all text-emerald-400 bg-emerald-400/10';
+    };
+
+    function renderQuestions() {
+      let html = '';
+      
+      QUESTION_DATA.forEach(section => {
+        const filteredTopics = section.topics.filter(t => showMustDo ? t.rating >= 4 : true);
+        if (filteredTopics.length === 0) return;
+
+        html += `<div class="mb-10">
+          <h3 class="text-xl font-bold text-gray-300 border-b border-gray-700 pb-2 mb-4 sticky top-0 bg-gray-900/90 backdrop-blur-md z-10 py-2">${section.section}</h3>
+          <div class="space-y-4">`;
+
+        filteredTopics.forEach(topic => {
+          let starsHtml = Array.from({length: 5}).map((_, i) => 
+            `<i data-lucide="star" class="w-3.5 h-3.5 ${i < topic.rating ? 'text-amber-400 fill-amber-400' : 'text-gray-600'}"></i>`
+          ).join('');
+
+          html += `
+            <div class="rounded-xl border border-gray-700 overflow-hidden shadow-sm bg-gray-800">
+              <div class="p-4 bg-gray-800/50 flex justify-between items-center border-b border-gray-700">
+                <h4 class="font-bold text-base md:text-lg text-white">${topic.title}</h4>
+                <div class="flex bg-gray-900 px-2 py-1 rounded-lg border border-gray-700 shadow-inner">${starsHtml}</div>
+              </div>
+              <div class="divide-y divide-gray-700/50">`;
+          
+          topic.questions.forEach(q => {
+            const isDone = completedQuestions.has(q.id);
+            const stateClass = isDone ? 'is-done' : 'not-done';
+            
+            html += `
+              <div data-qid="${q.id}" class="question-row ${stateClass} p-4 flex gap-4 items-start cursor-pointer transition-all hover:bg-gray-700/30">
+                <button class="mt-0.5 flex-shrink-0 focus:outline-none transition-transform active:scale-90">
+                  <i data-lucide="check-circle-2" class="icon-done w-6 h-6 text-emerald-500"></i>
+                  <i data-lucide="circle" class="icon-pending w-6 h-6 text-gray-500 hover:text-emerald-400/50 transition-colors"></i>
+                </button>
+                <p class="q-text text-sm md:text-base leading-relaxed text-gray-300 transition-colors">${q.text}</p>
+              </div>`;
+          });
+
+          html += `</div></div>`;
+        });
+        html += `</div></div>`;
+      });
+
+      els.qContainer.innerHTML = html;
+      lucide.createIcons(); // Re-initialize icons inside new HTML
+    }
+
+    function updateAnalyticsUI() {
+      const done = completedQuestions.size;
+      const left = TOTAL_QUESTIONS - done;
+      const percent = Math.round((done / TOTAL_QUESTIONS) * 100) || 0;
+
+      els.sbCompleted.textContent = done;
+      els.mobPercent.textContent = percent;
+      els.statsDone.textContent = done;
+      els.statsLeft.textContent = left;
+      els.progDisplay.textContent = percent;
+
+      // Update SVG Circle (283 is circumference of r=45)
+      const offset = 283 - (283 * percent) / 100;
+      els.progRing.style.strokeDashoffset = offset;
+    }
+
+    function setupFirebase() {
+      try {
+        if (typeof __firebase_config !== 'undefined') {
+          const configRaw = __firebase_config;
+          const firebaseConfig = typeof configRaw === 'string' ? JSON.parse(configRaw) : configRaw;
+          const app = initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          dbRef = getFirestore(app);
+          if (typeof __app_id !== 'undefined') fbAppId = __app_id;
+
+          // Auth
+          onAuthStateChanged(auth, (user) => {
+            authUser = user;
+            if(user && userName) updateFirebaseScore();
+          });
+
+          const initAuth = async () => {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+              await signInAnonymously(auth);
+            }
+          };
+          initAuth();
+
+          // Listen to Leaderboard
+          const lbCollection = collection(dbRef, 'artifacts', fbAppId, 'public', 'data', 'leaderboard');
+          onSnapshot(lbCollection, (snapshot) => {
+            const data = [];
+            snapshot.forEach(doc => data.push({ id: doc.id, ...doc.data() }));
+            data.sort((a, b) => b.score - a.score);
+            renderLeaderboard(data);
+          });
+        } else {
+          els.lbContainer.innerHTML = `<div class="p-10 text-center text-gray-400">Offline Mode: Database disabled.</div>`;
+        }
+      } catch (e) {
+        console.error("Firebase Error:", e);
+        els.lbContainer.innerHTML = `<div class="p-10 text-center text-gray-400">Error connecting to leaderboard.</div>`;
+      }
+    }
+
+    function updateFirebaseScore() {
+      if (!dbRef || !authUser || !userName) return;
+      const userRef = doc(dbRef, 'artifacts', fbAppId, 'public', 'data', 'leaderboard', authUser.uid);
+      setDoc(userRef, {
+        name: userName,
+        score: completedQuestions.size,
+        lastUpdated: new Date().toISOString()
+      }, { merge: true }).catch(console.error);
+    }
+
+    function renderLeaderboard(data) {
+      if(data.length === 0) {
+        els.lbContainer.innerHTML = `<div class="p-10 text-center text-gray-400">No entries yet.</div>`;
+        return;
+      }
+
+      let html = '<div class="divide-y divide-gray-700/50">';
+      data.forEach((u, idx) => {
+        const isMe = u.name === userName;
+        const rank = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `<span class="text-gray-500 text-lg">#${idx + 1}</span>`;
+        const meTag = isMe ? `<span class="text-xs bg-emerald-500/20 text-emerald-500 px-2 py-1 rounded ml-2 font-bold tracking-wider">YOU</span>` : '';
+        const nameClass = isMe ? 'text-emerald-400' : 'text-white';
+        const bgClass = isMe ? 'bg-emerald-900/30' : 'hover:bg-gray-700/30';
+
+        html += `
+          <div class="flex items-center p-4 md:p-6 transition-colors ${bgClass}">
+            <div class="w-10 text-2xl md:text-3xl font-black text-center flex-shrink-0">${rank}</div>
+            <div class="flex-1 ml-4 md:ml-6">
+              <div class="font-bold text-base md:text-lg ${nameClass}">${u.name} ${meTag}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-2xl md:text-3xl font-black text-white leading-none">${u.score}</div>
+              <div class="text-[10px] text-gray-500 font-bold tracking-widest mt-1">QUESTIONS</div>
+            </div>
+          </div>
+        `;
+      });
+      html += '</div>';
+      els.lbContainer.innerHTML = html;
+    }
+
+    // Start App
+    init();
+  </script>
+</body>
+</html>
